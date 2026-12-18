@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+const SKILL_SPEC = {
+  "id": "164",
+  "slug": "sec-csrf-cors-cookie-flags",
+  "title": "Hardening CORS Allowlists, CSRF Tokens, and SameSite Cookie Flags",
+  "description": "Configures strict Cross-Origin Resource Sharing (CORS) allowlists, anti-CSRF token validation, and HttpOnly/Secure/SameSite cookie attributes to prevent cross-origin data theft and state-changing attacks.",
+  "category": "Cybersecurity & AppSec",
+  "language": "en",
+  "nd30Compliant": false,
+  "inputsRequired": [
+    {
+      "field": "Frontend & API Origins",
+      "detail": "Exact production, staging, and preview origins allowed to call the API."
+    },
+    {
+      "field": "Auth Transport Mechanism",
+      "detail": "Cookie-based sessions, Bearer tokens in headers, or hybrid flows."
+    },
+    {
+      "field": "Middleware Stack",
+      "detail": "Reverse proxy (Nginx/Cloudflare) and application framework CORS/cookie configuration."
+    },
+    {
+      "field": "State-Changing Endpoints",
+      "detail": "All POST, PUT, PATCH, DELETE routes and any GET route with side effects."
+    }
+  ],
+  "workflowSteps": [
+    {
+      "stepTitle": "Enforce Exact CORS Origin Allowlisting",
+      "actions": [
+        "Replace dynamic `origin: true` or regex wildcards with an explicit `Set` of exact HTTPS origins.",
+        "Include `Vary: Origin` whenever the response varies by `Origin`, and explicitly reject `Origin: null`."
+      ]
+    },
+    {
+      "stepTitle": "Lock Down Cookie Security Attributes",
+      "actions": [
+        "Set `HttpOnly: true`, `Secure: true`, `SameSite: 'lax'` (or `'strict'`) on all session and refresh cookies.",
+        "Use `__Host-` cookie prefix (`Secure`, `Path=/`, no `Domain` attribute) where cross-subdomain sharing is not required."
+      ]
+    },
+    {
+      "stepTitle": "Implement CSRF Protection for Cookie Auth",
+      "actions": [
+        "Require a cryptographically random, session-bound CSRF token in a custom header (e.g., `X-CSRF-Token`) on all unsafe HTTP methods.",
+        "Verify `Origin` / `Referer` and `Sec-Fetch-Site` headers (`same-origin` or `same-site`) as defense-in-depth."
+      ]
+    },
+    {
+      "stepTitle": "Eliminate Side Effects on GET Requests",
+      "actions": [
+        "Audit all GET endpoints (including OAuth callbacks, logout, and unsubscribe links) to ensure none perform unintended mutations without confirmation.",
+        "Ensure `Content-Type` is strictly validated (`application/json`) so simple HTML form submissions cannot bypass preflight checks."
+      ]
+    },
+    {
+      "stepTitle": "Test Cross-Origin and CSRF Rejections",
+      "actions": [
+        "Verify `evil.com` and `app.com.evil.com` receive no `Access-Control-Allow-Origin` header.",
+        "Verify POST requests with a valid session cookie but missing/invalid CSRF token return 403 Forbidden."
+      ]
+    }
+  ],
+  "rules": [
+    "CORS Credential Rule: If `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Origin` MUST be an exact match from a static allowlist.",
+    "Cookie Prefix Rule: `__Host-session=...; Secure; HttpOnly; SameSite=Lax; Path=/` prevents subdomain cookie tossing.",
+    "CSRF Coverage: Required on 100% of state-changing requests authenticated via ambient cookies."
+  ],
+  "pitfalls": [
+    "Using `origin.endsWith('example.com')` which matches `evil-example.com`.",
+    "Setting `SameSite=None` without understanding it disables browser-level CSRF protection across sites.",
+    "Assuming `Content-Type: application/json` alone prevents CSRF when the server also parses `text/plain` or `application/x-www-form-urlencoded`."
+  ],
+  "checklist": [
+    "Exact-match CORS middleware with `Vary: Origin` and `null` origin rejection.",
+    "Hardened session cookie configuration (`__Host-`, `HttpOnly`, `Secure`, `SameSite`).",
+    "Anti-CSRF token validation middleware covering all state-changing endpoints.",
+    "Integration tests for evil origin, subdomain suffix bypass, and missing CSRF token."
+  ]
+};
+
+function buildTemplate() {
+  const tpl = {};
+  for (const item of SKILL_SPEC.inputsRequired) {
+    tpl[item.field] = "";
+  }
+  return tpl;
+}
+
+function validateInput(payload) {
+  const present = [];
+  const missing = [];
+  for (const item of SKILL_SPEC.inputsRequired) {
+    const val = payload[item.field];
+    if (val === undefined || val === null || String(val).trim() === "") missing.push(item.field);
+    else present.push(item.field);
+  }
+  const total = SKILL_SPEC.inputsRequired.length;
+  const score = total > 0 ? Math.round((present.length / total) * 1000) / 10 : 100;
+  return { slug: SKILL_SPEC.slug, ready: missing.length === 0, readinessPercent: score, presentFields: present, missingFields: missing };
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const tplIdx = args.indexOf("--template");
+  if (tplIdx !== -1 && args[tplIdx + 1]) {
+    const target = path.resolve(args[tplIdx + 1]);
+    fs.writeFileSync(target, JSON.stringify(buildTemplate(), null, 2) + "\n", "utf8");
+    console.log("Created template:", target);
+    return;
+  }
+  const valIdx = args.indexOf("--validate");
+  if (valIdx !== -1 && args[valIdx + 1]) {
+    const result = validateInput(JSON.parse(fs.readFileSync(path.resolve(args[valIdx + 1]), "utf8")));
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ready) process.exitCode = 2;
+    return;
+  }
+  if (args.includes("--checklist")) {
+    SKILL_SPEC.checklist.forEach((item, i) => console.log(`${i + 1}. [ ] ${item}`));
+    return;
+  }
+  console.log(JSON.stringify({
+    id: SKILL_SPEC.id,
+    slug: SKILL_SPEC.slug,
+    title: SKILL_SPEC.title,
+    category: SKILL_SPEC.category,
+    requiredFields: SKILL_SPEC.inputsRequired.map((x) => x.field),
+  }, null, 2));
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { SKILL_SPEC, buildTemplate, validateInput };

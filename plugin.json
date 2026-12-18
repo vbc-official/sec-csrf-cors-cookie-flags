@@ -1,0 +1,17 @@
+{
+  "name": "sec-csrf-cors-cookie-flags",
+  "displayName": "Hardening CORS Allowlists, CSRF Tokens, and SameSite Cookie Flags (Siết chặt CORS Allowlist, CSRF Token và cờ bảo mật Cookie)",
+  "version": "1.0.0",
+  "author": {
+    "name": "Vietnam Enterprise Community Development Co., Ltd. (VBC)",
+    "url": "https://github.com/vbc-official"
+  },
+  "repository": "https://github.com/vbc-official/sec-csrf-cors-cookie-flags",
+  "homepage": "https://github.com/vbc-official",
+  "description": "Hardening CORS Allowlists, CSRF Tokens, and SameSite Cookie Flags | Siết chặt CORS Allowlist, CSRF Token và cờ bảo mật Cookie - Cấu hình danh sách cho phép CORS nghiêm ngặt",
+  "logo": "assets/icon.svg",
+  "suggestedPrompts": [
+    "Apply sec-csrf-cors-cookie-flags (Siết chặt CORS Allowlist, CSRF Token và cờ bảo mật Cookie) to my current task",
+    "Validate inputs and checklist for sec-csrf-cors-cookie-flags"
+  ]
+}
